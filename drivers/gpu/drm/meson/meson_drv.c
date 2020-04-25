@@ -629,6 +629,43 @@ static void meson_drv_remove(struct platform_device *pdev)
 
 const char *meson_drm_gxbb_intr_clk_names[] = { "vpu_intr" };
 
+const char *meson_drm_m8_intr_clk_names[] = {
+	"vpu_intr",
+	"hdmi_intr_sync",
+	"venci_int"
+};
+
+const char *meson_drm_m8_vid_pll_reset_names[] = {
+	"vid_pll_pre",
+	"vid_pll_post",
+	"vid_pll_soft_pre",
+	"vid_pll_soft_post"
+};
+
+static struct meson_drm_match_data meson_drm_m8_data = {
+	.compat = VPU_COMPATIBLE_M8,
+	.intr_clk_names = meson_drm_m8_intr_clk_names,
+	.num_intr_clks = ARRAY_SIZE(meson_drm_m8_intr_clk_names),
+	.vid_pll_reset_names = meson_drm_m8_vid_pll_reset_names,
+	.num_vid_pll_resets = ARRAY_SIZE(meson_drm_m8_vid_pll_reset_names),
+};
+
+static struct meson_drm_match_data meson_drm_m8b_data = {
+	.compat = VPU_COMPATIBLE_M8B,
+	.intr_clk_names = meson_drm_m8_intr_clk_names,
+	.num_intr_clks = ARRAY_SIZE(meson_drm_m8_intr_clk_names),
+	.vid_pll_reset_names = meson_drm_m8_vid_pll_reset_names,
+	.num_vid_pll_resets = ARRAY_SIZE(meson_drm_m8_vid_pll_reset_names),
+};
+
+static struct meson_drm_match_data meson_drm_m8m2_data = {
+	.compat = VPU_COMPATIBLE_M8M2,
+	.intr_clk_names = meson_drm_m8_intr_clk_names,
+	.num_intr_clks = ARRAY_SIZE(meson_drm_m8_intr_clk_names),
+	.vid_pll_reset_names = meson_drm_m8_vid_pll_reset_names,
+	.num_vid_pll_resets = ARRAY_SIZE(meson_drm_m8_vid_pll_reset_names),
+};
+
 static struct meson_drm_match_data meson_drm_gxbb_data = {
 	.compat = VPU_COMPATIBLE_GXBB,
 	.intr_clk_names = meson_drm_gxbb_intr_clk_names,
@@ -656,6 +693,12 @@ static struct meson_drm_match_data meson_drm_g12a_data = {
 };
 
 static const struct of_device_id dt_match[] = {
+	{ .compatible = "amlogic,meson8-vpu",
+	  .data       = (void *)&meson_drm_m8_data },
+	{ .compatible = "amlogic,meson8b-vpu",
+	  .data       = (void *)&meson_drm_m8b_data },
+	{ .compatible = "amlogic,meson8m2-vpu",
+	  .data       = (void *)&meson_drm_m8m2_data },
 	{ .compatible = "amlogic,meson-gxbb-vpu",
 	  .data       = (void *)&meson_drm_gxbb_data },
 	{ .compatible = "amlogic,meson-gxl-vpu",
