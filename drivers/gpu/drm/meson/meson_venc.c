@@ -1954,14 +1954,26 @@ void meson_venc_enable_vsync(struct meson_drm *priv)
 			       priv->io_base + _REG(VENC_INTCTRL));
 	}
 
-	if (priv->hhi)
-		regmap_update_bits(priv->hhi, HHI_GCLK_MPEG2, BIT(25), BIT(25));
+	if (!priv->intr_clks_enabled) {
+		int ret;
+
+		ret = clk_bulk_prepare_enable(priv->num_intr_clks,
+						priv->intr_clks);
+		if (ret)
+			dev_err(priv->dev,
+				"Failed to enable the interrupt clocks\n");
+		else
+			priv->intr_clks_enabled = true;
+	}
 }
 
 void meson_venc_disable_vsync(struct meson_drm *priv)
 {
-	if (priv->hhi)
-		regmap_update_bits(priv->hhi, HHI_GCLK_MPEG2, BIT(25), 0);
+	if (priv->intr_clks_enabled) {
+		clk_bulk_disable_unprepare(priv->num_intr_clks,
+						priv->intr_clks);
+		priv->intr_clks_enabled = false;
+	}
 
 	writel_relaxed(0, priv->io_base + _REG(VENC_INTCTRL));
 }

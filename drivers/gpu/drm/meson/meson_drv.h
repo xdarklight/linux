@@ -7,9 +7,11 @@
 #ifndef __MESON_DRV_H
 #define __MESON_DRV_H
 
+#include <linux/clk.h>
 #include <linux/device.h>
 #include <linux/of.h>
 #include <linux/regmap.h>
+#include <linux/reset.h>
 
 struct drm_crtc;
 struct drm_device;
@@ -39,10 +41,28 @@ enum {
 struct meson_drm_match_data {
 	enum vpu_compatible compat;
 	struct meson_afbcd_ops *afbcd_ops;
+	unsigned int num_intr_clks;
+	const char **intr_clk_names;
+	unsigned int num_vid_pll_resets;
+	const char **vid_pll_reset_names;
 };
 
 struct meson_drm_soc_limits {
 	unsigned long long max_hdmi_phy_freq;
+};
+
+#define MAX_NUM_INTR_CLKS		3
+#define MAX_NUM_VID_PLL_RESETS		4
+
+enum vpu_bulk_clk_id {
+	VPU_VID_CLK_TMDS = 0,
+	VPU_VID_CLK_HDMI_TX_PIXEL,
+	VPU_VID_CLK_CTS_ENCP,
+	VPU_VID_CLK_CTS_ENCI,
+	VPU_VID_CLK_CTS_ENCT,
+	VPU_VID_CLK_CTS_ENCL,
+	VPU_VID_CLK_CTS_VDAC0,
+	MAX_VPU_VID_CLK_NUM
 };
 
 struct meson_drm {
@@ -69,6 +89,18 @@ struct meson_drm {
 	struct phy *cvbs_dac;
 	bool cvbs_dac_enabled;
 	struct platform_device *cvbs_dac_pdev;
+
+	struct clk_bulk_data intr_clks[MAX_NUM_INTR_CLKS];
+	unsigned int num_intr_clks;
+	bool intr_clks_enabled;
+	struct clk_bulk_data vid_clks[MAX_VPU_VID_CLK_NUM];
+	bool vid_clk_rate_exclusive[MAX_VPU_VID_CLK_NUM];
+	struct clk *clk_venc;
+	bool clk_venc_enabled;
+	struct clk *clk_dac;
+	bool clk_dac_enabled;
+	struct reset_control_bulk_data vid_pll_resets[MAX_NUM_VID_PLL_RESETS];
+	unsigned int num_vid_pll_resets;
 
 	/* Components Data */
 	struct {

@@ -172,6 +172,29 @@ static void meson_vpu_init(struct meson_drm *priv)
 	}
 }
 
+static int meson_video_clock_init(struct meson_drm *priv)
+{
+	int ret;
+
+	ret = clk_bulk_prepare(MAX_VPU_VID_CLK_NUM, priv->vid_clks);
+	if (ret)
+		return dev_err_probe(priv->dev, ret,
+				     "Failed to prepare the video clocks\n");
+
+	return 0;
+}
+
+static void meson_video_clock_exit(struct meson_drm *priv)
+{
+	if (priv->clk_dac_enabled)
+		clk_disable(priv->clk_dac);
+
+	if (priv->clk_venc_enabled)
+		clk_disable(priv->clk_venc);
+
+	clk_bulk_unprepare(MAX_VPU_VID_CLK_NUM, priv->vid_clks);
+}
+
 static void meson_drm_client_setup(struct meson_drm *priv)
 {
 	/*
@@ -249,10 +272,46 @@ static int meson_drv_bind_master(struct device *dev, bool has_components)
 	priv->compat = match->compat;
 	priv->afbcd.ops = match->afbcd_ops;
 
+	for (i = 0; i < match->num_intr_clks; i++)
+		priv->intr_clks[i].id = match->intr_clk_names[i];
+
+	ret = devm_clk_bulk_get(dev, priv->num_intr_clks, priv->intr_clks);
+	if (ret)
+		goto free_drm;
+
+	priv->vid_clks[VPU_VID_CLK_TMDS].id = "tmds";
+	priv->vid_clks[VPU_VID_CLK_HDMI_TX_PIXEL].id = "hdmi_tx_pixel";
+	priv->vid_clks[VPU_VID_CLK_CTS_ENCP].id = "cts_encp";
+	priv->vid_clks[VPU_VID_CLK_CTS_ENCI].id = "cts_enci";
+	priv->vid_clks[VPU_VID_CLK_CTS_ENCT].id = "cts_enct";
+	priv->vid_clks[VPU_VID_CLK_CTS_ENCL].id = "cts_encl";
+	priv->vid_clks[VPU_VID_CLK_CTS_VDAC0].id = "cts_vdac0";
+
+	ret = devm_clk_bulk_get(dev, MAX_VPU_VID_CLK_NUM, priv->vid_clks);
+	if (ret)
+		goto free_drm;
+
+	if (match->num_vid_pll_resets) {
+		for (i = 0; i < match->num_vid_pll_resets; i++)
+			priv->vid_pll_resets[i].id = match->vid_pll_reset_names[i];
+
+		priv->num_vid_pll_resets = match->num_vid_pll_resets;
+
+		ret = devm_reset_control_bulk_get_exclusive(dev,
+							    match->num_vid_pll_resets,
+							    priv->vid_pll_resets);
+		if (ret)
+			goto free_drm;
+	}
+
+	ret = meson_video_clock_init(priv);
+	if (ret)
+		goto free_drm;
+
 	regs = devm_platform_ioremap_resource_byname(pdev, "vpu");
 	if (IS_ERR(regs)) {
 		ret = PTR_ERR(regs);
-		goto free_drm;
+		goto video_clock_exit;
 	}
 
 	priv->io_base = regs;
@@ -267,7 +326,7 @@ static int meson_drv_bind_master(struct device *dev, bool has_components)
 		regs = devm_ioremap(dev, res->start, resource_size(res));
 		if (!regs) {
 			ret = -EADDRNOTAVAIL;
-			goto free_drm;
+			goto video_clock_exit;
 		}
 
 		priv->hhi = devm_regmap_init_mmio(dev, regs,
@@ -276,19 +335,19 @@ static int meson_drv_bind_master(struct device *dev, bool has_components)
 			dev_err(&pdev->dev,
 				"Couldn't create the HHI regmap\n");
 			ret = PTR_ERR(priv->hhi);
-			goto free_drm;
+			goto video_clock_exit;
 		}
 	}
 
 	priv->canvas = meson_canvas_get(dev);
 	if (IS_ERR(priv->canvas)) {
 		ret = PTR_ERR(priv->canvas);
-		goto free_drm;
+		goto video_clock_exit;
 	}
 
 	ret = meson_canvas_alloc(priv->canvas, &priv->canvas_id_osd1);
 	if (ret)
-		goto free_drm;
+		goto video_clock_exit;
 	ret = meson_canvas_alloc(priv->canvas, &priv->canvas_id_vd1_0);
 	if (ret)
 		goto free_canvas_osd1;
@@ -418,6 +477,8 @@ free_canvas_vd1_0:
 	meson_canvas_free(priv->canvas, priv->canvas_id_vd1_0);
 free_canvas_osd1:
 	meson_canvas_free(priv->canvas, priv->canvas_id_osd1);
+video_clock_exit:
+	meson_video_clock_exit(priv);
 free_drm:
 	drm_dev_put(drm);
 
@@ -455,6 +516,8 @@ static void meson_drv_unbind(struct device *dev)
 
 	if (priv->afbcd.ops)
 		priv->afbcd.ops->exit(priv);
+
+	meson_video_clock_exit(priv);
 }
 
 static const struct component_master_ops meson_drv_master_ops = {
@@ -469,6 +532,8 @@ static int __maybe_unused meson_drv_pm_suspend(struct device *dev)
 	if (!priv)
 		return 0;
 
+	// TODO: video clock suspend
+
 	return drm_mode_config_helper_suspend(priv->drm);
 }
 
@@ -479,6 +544,7 @@ static int __maybe_unused meson_drv_pm_resume(struct device *dev)
 	if (!priv)
 		return 0;
 
+	meson_video_clock_init(priv);
 	meson_vpu_init(priv);
 	meson_venc_init(priv);
 	meson_vpp_init(priv);
@@ -561,22 +627,32 @@ static void meson_drv_remove(struct platform_device *pdev)
 	component_master_del(&pdev->dev, &meson_drv_master_ops);
 }
 
+const char *meson_drm_gxbb_intr_clk_names[] = { "vpu_intr" };
+
 static struct meson_drm_match_data meson_drm_gxbb_data = {
 	.compat = VPU_COMPATIBLE_GXBB,
+	.intr_clk_names = meson_drm_gxbb_intr_clk_names,
+	.num_intr_clks = ARRAY_SIZE(meson_drm_gxbb_intr_clk_names),
 };
 
 static struct meson_drm_match_data meson_drm_gxl_data = {
 	.compat = VPU_COMPATIBLE_GXL,
+	.intr_clk_names = meson_drm_gxbb_intr_clk_names,
+	.num_intr_clks = ARRAY_SIZE(meson_drm_gxbb_intr_clk_names),
 };
 
 static struct meson_drm_match_data meson_drm_gxm_data = {
 	.compat = VPU_COMPATIBLE_GXM,
 	.afbcd_ops = &meson_afbcd_gxm_ops,
+	.intr_clk_names = meson_drm_gxbb_intr_clk_names,
+	.num_intr_clks = ARRAY_SIZE(meson_drm_gxbb_intr_clk_names),
 };
 
 static struct meson_drm_match_data meson_drm_g12a_data = {
 	.compat = VPU_COMPATIBLE_G12A,
 	.afbcd_ops = &meson_afbcd_g12a_ops,
+	.intr_clk_names = meson_drm_gxbb_intr_clk_names,
+	.num_intr_clks = ARRAY_SIZE(meson_drm_gxbb_intr_clk_names),
 };
 
 static const struct of_device_id dt_match[] = {
