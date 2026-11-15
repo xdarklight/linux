@@ -1007,11 +1007,16 @@ static void saa711x_set_v4lstd(struct v4l2_subdev *sd, v4l2_std_id std)
 	010 Combination-PAL N (3.58MHz) NTSC 4.43 (60 Hz)
 	011 NTSC N (3.58MHz)            PAL M (3.58MHz)
 	100 reserved                    NTSC-Japan (3.58MHz)
+	101 SECAM (50 Hz)               reserved (SAA7111A: PAL 4.43)
 	*/
 	if (state->ident <= SAA7113 ||
 	    state->ident == GM7113C) {
 		u8 reg = saa711x_read(sd, R_0E_CHROMA_CNTL_1) & 0x8f;
 
+		/*
+		 * CSTD is cleared above, so it is 000 (PAL BGDHI for 50 Hz,
+		 * NTSC M for 60 Hz) unless one of the cases below matches.
+		 */
 		if (std == V4L2_STD_PAL_M) {
 			reg |= 0x30;
 		} else if (std == V4L2_STD_PAL_Nc) {
@@ -1020,7 +1025,8 @@ static void saa711x_set_v4lstd(struct v4l2_subdev *sd, v4l2_std_id std)
 			reg |= 0x10;
 		} else if (std == V4L2_STD_NTSC_M_JP) {
 			reg |= 0x40;
-		} else if (std & V4L2_STD_SECAM) {
+		} else if ((std & V4L2_STD_SECAM) &&
+			   !(std & ~V4L2_STD_SECAM)) {
 			reg |= 0x50;
 		}
 		saa711x_write(sd, R_0E_CHROMA_CNTL_1, reg);
