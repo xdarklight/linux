@@ -331,10 +331,6 @@ static const unsigned int uart_tx_ao_b1_pins[]	= { GPIOAO_4 };
 static const unsigned int uart_rx_ao_b1_pins[]	= { GPIOAO_5 };
 static const unsigned int spdif_out_1_pins[]	= { GPIOAO_6 };
 
-static const unsigned int i2s_in_ch01_pins[]	= { GPIOAO_6 };
-static const unsigned int i2s_ao_clk_in_pins[]	= { GPIOAO_9 };
-static const unsigned int i2s_lr_clk_in_pins[]	= { GPIOAO_10 };
-
 /* bank DIF */
 static const unsigned int eth_rxd1_pins[]	= { DIF_0_P };
 static const unsigned int eth_rxd0_pins[]	= { DIF_0_N };
@@ -348,6 +344,16 @@ static const unsigned int eth_tx_en_pins[]	= { DIF_3_P };
 static const unsigned int eth_ref_clk_pins[]	= { DIF_3_N };
 static const unsigned int eth_mdc_pins[]	= { DIF_4_P };
 static const unsigned int eth_mdio_en_pins[]	= { DIF_4_N };
+
+/*
+ * The I2S input functions of GPIOAO_6 (i2s_in_ch01), GPIOAO_9 (i2s_ao_clk_in)
+ * and GPIOAO_10 (i2s_lr_clk_in) are muxed by bits in the CBUS pinmux registers
+ * even though the pads are part of the AO domain. Their groups don't list any
+ * pins because the pads are not managed by the CBUS pinctrl.
+ */
+static const unsigned int i2s_in_ch01_pins[]	= {};
+static const unsigned int i2s_ao_clk_in_pins[]	= {};
+static const unsigned int i2s_lr_clk_in_pins[]	= {};
 
 static const struct meson_pmx_group meson8b_cbus_groups[] = {
 	GPIO_GROUP(GPIOX_0),
@@ -601,6 +607,11 @@ static const struct meson_pmx_group meson8b_cbus_groups[] = {
 	GROUP(eth_mdio_en,	6,	10),
 	GROUP(eth_rxd3,		7,	22),
 	GROUP(eth_rxd2,		7,	23),
+
+	/* I2S inputs on AO pads, see the comment at i2s_in_ch01_pins */
+	GROUP(i2s_in_ch01,	1,	13),
+	GROUP(i2s_lr_clk_in,	1,	14),
+	GROUP(i2s_ao_clk_in,	1,	15),
 };
 
 static const struct meson_pmx_group meson8b_aobus_groups[] = {
@@ -647,9 +658,6 @@ static const struct meson_pmx_group meson8b_aobus_groups[] = {
 	GROUP(uart_tx_ao_b1,	0,	24),
 	GROUP(uart_rx_ao_b1,	0,	23),
 	GROUP(spdif_out_1,	0,	16),
-	GROUP(i2s_in_ch01,	0,	13),
-	GROUP(i2s_ao_clk_in,	0,	15),
-	GROUP(i2s_lr_clk_in,	0,	14),
 };
 
 static const char * const gpio_periphs_groups[] = {
@@ -831,8 +839,11 @@ static const char * const spdif_1_groups[] = {
 
 static const char * const i2s_groups[] = {
 	"i2s_am_clk_out", "i2s_ao_clk_out", "i2s_lr_clk_out",
-	"i2s_out_01", "i2s_in_ch01", "i2s_ao_clk_in",
-	"i2s_lr_clk_in"
+	"i2s_out_01"
+};
+
+static const char * const i2s_in_groups[] = {
+	"i2s_in_ch01", "i2s_ao_clk_in", "i2s_lr_clk_in"
 };
 
 static const char * const pwm_b_groups[] = {
@@ -901,6 +912,7 @@ static const struct meson_pmx_func meson8b_cbus_functions[] = {
 	FUNCTION(tsin_a),
 	FUNCTION(tsin_b),
 	FUNCTION(clk_24m),
+	FUNCTION(i2s_in),
 };
 
 static const struct meson_pmx_func meson8b_aobus_functions[] = {
