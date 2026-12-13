@@ -626,6 +626,13 @@
 			};
 		};
 
+		i2s_in_ch01_ao_pins: i2s-in-ch01-ao {
+			mux {
+				groups = "i2s_in_ch01";
+				function = "i2s_in";
+			};
+		};
+
 		sd_b_pins: sd-b {
 			mux {
 				groups = "sd_d0_b", "sd_d1_b", "sd_d2_b",
