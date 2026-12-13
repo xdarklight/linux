@@ -132,7 +132,8 @@
 
 		audio-widgets = "Microphone", "Mic Jack";
 		audio-routing = "IN2P", "Mic Jack",
-				"Mic Jack", "MICBIAS1";
+				"Mic Jack", "MICBIAS1",
+				"AUDIN I2S Formatter", "AIU I2S Encoder Capture";
 
 		dai-link-0 {
 			sound-dai = <&aiu AIU_CPU CPU_I2S_FIFO>;
