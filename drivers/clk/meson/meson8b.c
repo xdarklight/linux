@@ -59,6 +59,7 @@
 #define HHI_VDEC_CLK_CNTL		0x1e0
 #define HHI_VDEC2_CLK_CNTL		0x1e4
 #define HHI_VDEC3_CLK_CNTL		0x1e8
+#define HHI_PCM_CLK_CNTL		0x258
 #define HHI_NAND_CLK_CNTL		0x25c
 #define HHI_MPLL_CNTL			0x280
 #define HHI_SYS_PLL_CNTL		0x300
@@ -2701,6 +2702,98 @@ static struct clk_regmap meson8b_cts_i958 = {
 	},
 };
 
+static struct clk_regmap meson8b_cts_pcm_mclk_sel = {
+	.data = &(struct clk_regmap_mux_data){
+		.offset = HHI_PCM_CLK_CNTL,
+		.mask = 0x7,
+		.shift = 10,
+	},
+	.hw.init = &(struct clk_init_data){
+		.name = "cts_pcm_mclk_sel",
+		.ops = &clk_regmap_mux_ops,
+		.parent_hws = (const struct clk_hw *[]) {
+			&meson8b_mpll0.hw,
+			&meson8b_fclk_div4.hw,
+			&meson8b_fclk_div3.hw,
+			&meson8b_fclk_div5.hw
+		},
+		.num_parents = 4,
+		/*
+		 * The parent is specific to origin of the audio data. Let the
+		 * consumer choose the appropriate parent.
+		 */
+		.flags = CLK_SET_RATE_PARENT | CLK_SET_RATE_NO_REPARENT,
+	},
+};
+
+static struct clk_regmap meson8b_cts_pcm_mclk_div = {
+	.data = &(struct clk_regmap_div_data){
+		.offset = HHI_PCM_CLK_CNTL,
+		.shift = 0,
+		.width = 9,
+		.flags = CLK_DIVIDER_ROUND_CLOSEST,
+	},
+	.hw.init = &(struct clk_init_data) {
+		.name = "cts_pcm_mclk_div",
+		.ops = &clk_regmap_divider_ops,
+		.parent_hws = (const struct clk_hw *[]) {
+			&meson8b_cts_pcm_mclk_sel.hw
+		},
+		.num_parents = 1,
+		.flags = CLK_SET_RATE_PARENT,
+	},
+};
+
+static struct clk_regmap meson8b_cts_pcm_mclk = {
+	.data = &(struct clk_regmap_gate_data){
+		.offset = HHI_PCM_CLK_CNTL,
+		.bit_idx = 9,
+	},
+	.hw.init = &(struct clk_init_data){
+		.name = "cts_pcm_mclk",
+		.ops = &clk_regmap_gate_ops,
+		.parent_hws = (const struct clk_hw *[]) {
+			&meson8b_cts_pcm_mclk_div.hw
+		},
+		.num_parents = 1,
+		.flags = CLK_SET_RATE_PARENT,
+	},
+};
+
+static struct clk_regmap meson8b_cts_pcm_sclk_div = {
+	.data = &(struct clk_regmap_div_data){
+		.offset = HHI_PCM_CLK_CNTL,
+		.shift = 16,
+		.width = 6,
+		.flags = CLK_DIVIDER_ROUND_CLOSEST,
+	},
+	.hw.init = &(struct clk_init_data) {
+		.name = "cts_pcm_sclk_div",
+		.ops = &clk_regmap_divider_ops,
+		.parent_hws = (const struct clk_hw *[]) {
+			&meson8b_cts_pcm_mclk_sel.hw
+		},
+		.num_parents = 1,
+		.flags = CLK_SET_RATE_PARENT,
+	},
+};
+
+static struct clk_regmap meson8b_cts_pcm_sclk = {
+	.data = &(struct clk_regmap_gate_data){
+		.offset = HHI_PCM_CLK_CNTL,
+		.bit_idx = 22,
+	},
+	.hw.init = &(struct clk_init_data){
+		.name = "cts_pcm_sclk",
+		.ops = &clk_regmap_gate_ops,
+		.parent_hws = (const struct clk_hw *[]) {
+			&meson8b_cts_pcm_sclk_div.hw
+		},
+		.num_parents = 1,
+		.flags = CLK_SET_RATE_PARENT,
+	},
+};
+
 static const struct clk_parent_data meson8b_pclk_parents = { .hw = &meson8b_clk81.hw };
 
 #define MESON8B_PCLK(_name, _reg, _bit, _flags) \
@@ -3012,6 +3105,11 @@ static struct clk_hw *meson8_hw_clks[] = {
 	[CLKID_CTS_I958]	    = &meson8b_cts_i958.hw,
 	[CLKID_VID_PLL_LVDS_EN]	    = &meson8b_vid_pll_lvds_en.hw,
 	[CLKID_HDMI_PLL_DCO_IN]	    = &hdmi_pll_dco_in.hw,
+	[CLKID_CTS_PCM_MCLK_SEL]    = &meson8b_cts_pcm_mclk_sel.hw,
+	[CLKID_CTS_PCM_MCLK_DIV]    = &meson8b_cts_pcm_mclk_div.hw,
+	[CLKID_CTS_PCM_MCLK]	    = &meson8b_cts_pcm_mclk.hw,
+	[CLKID_CTS_PCM_SCLK_DIV]    = &meson8b_cts_pcm_sclk_div.hw,
+	[CLKID_CTS_PCM_SCLK]	    = &meson8b_cts_pcm_sclk.hw,
 };
 
 static struct clk_hw *meson8b_hw_clks[] = {
@@ -3227,6 +3325,11 @@ static struct clk_hw *meson8b_hw_clks[] = {
 	[CLKID_CTS_I958]	    = &meson8b_cts_i958.hw,
 	[CLKID_VID_PLL_LVDS_EN]	    = &meson8b_vid_pll_lvds_en.hw,
 	[CLKID_HDMI_PLL_DCO_IN]	    = &hdmi_pll_dco_in.hw,
+	[CLKID_CTS_PCM_MCLK_SEL]    = &meson8b_cts_pcm_mclk_sel.hw,
+	[CLKID_CTS_PCM_MCLK_DIV]    = &meson8b_cts_pcm_mclk_div.hw,
+	[CLKID_CTS_PCM_MCLK]	    = &meson8b_cts_pcm_mclk.hw,
+	[CLKID_CTS_PCM_SCLK_DIV]    = &meson8b_cts_pcm_sclk_div.hw,
+	[CLKID_CTS_PCM_SCLK]	    = &meson8b_cts_pcm_sclk.hw,
 };
 
 static struct clk_hw *meson8m2_hw_clks[] = {
@@ -3444,6 +3547,11 @@ static struct clk_hw *meson8m2_hw_clks[] = {
 	[CLKID_CTS_I958]	    = &meson8b_cts_i958.hw,
 	[CLKID_VID_PLL_LVDS_EN]	    = &meson8b_vid_pll_lvds_en.hw,
 	[CLKID_HDMI_PLL_DCO_IN]	    = &hdmi_pll_dco_in.hw,
+	[CLKID_CTS_PCM_MCLK_SEL]    = &meson8b_cts_pcm_mclk_sel.hw,
+	[CLKID_CTS_PCM_MCLK_DIV]    = &meson8b_cts_pcm_mclk_div.hw,
+	[CLKID_CTS_PCM_MCLK]	    = &meson8b_cts_pcm_mclk.hw,
+	[CLKID_CTS_PCM_SCLK_DIV]    = &meson8b_cts_pcm_sclk_div.hw,
+	[CLKID_CTS_PCM_SCLK]	    = &meson8b_cts_pcm_sclk.hw,
 };
 
 static const struct meson8b_clk_reset_line {
