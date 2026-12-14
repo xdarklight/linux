@@ -160,6 +160,10 @@
 				sound-dai = <&hdmi_tx 0>;
 			};
 		};
+
+		dai-link-3 {
+			sound-dai = <&audin 0>;
+		};
 	};
 
 	usb_vbus: regulator-usb-vbus {
@@ -313,6 +317,13 @@
 
 	pinctrl-0 = <&i2s_am_clk_pins>, <&i2s_out_ao_clk_pins>,
 		    <&i2s_out_lr_clk_pins>, <&i2s_out_ch01_ao_pins>;
+	pinctrl-names = "default";
+};
+
+&audin {
+	status = "okay";
+
+	pinctrl-0 = <&i2s_in_ao_pins>;
 	pinctrl-names = "default";
 };
 
